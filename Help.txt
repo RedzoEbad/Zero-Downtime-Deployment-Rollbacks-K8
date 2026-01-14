@@ -1,0 +1,118 @@
+Project Description
+You will deploy an application with 4 replicas. You will then update it to a "newer version" and observe how Kubernetes swaps out the pods one by one.
+
+Finally, you will simulate a broken deployment (where the new version crashes immediately) to see how Kubernetes protects you by pausing the update, and how you can save the day with a Rollback.
+
+Key Concepts You Will Master
+RollingUpdate Strategy: The default update behavior.
+maxSurge & maxUnavailable: The knobs that control update speed and safety.
+Revision History: How Kubernetes saves previous versions.
+Rollback: The "Undo" button for deployments.
+Update Failure State: What happens when the new version is bad.
+
+
+
+Step 1: The Safe Deployment Config
+Notice the strategy section. We are configuring it so that we never take down a pod unless the new one is perfectly healthy (maxUnavailable: 0). This is the gold standard for uptime.
+
+Create safe-deploy.yaml:
+
+
+
+
+
+
+try it 
+
+
+Project 5 Mastery: The Update & The Crash
+We will perform two updates. One good, one bad.
+
+Part A: The Good Update (Rolling Update)
+We will upgrade from nginx:1.21-alpine to nginx:1.22-alpine.
+
+1. Watch the update in real-time:
+Open a second terminal window and run this command to keep an eye on the pods:
+
+bash
+
+watch kubectl get pods
+(If watch isn't installed, just run kubectl get pods repeatedly).
+
+2. Trigger the Update:
+In your main terminal, change the image version.
+
+bash
+
+kubectl set image deployment/blue-green-app nginx=nginx:1.22-alpine --record=true
+3. Observe the "Surge":
+Look at your watch window or the output.
+
+A NEW pod (1.22) starts up.
+Because of maxSurge: 1, you will briefly see 5 pods (4 old + 1 new).
+Once the new pod is Ready, ONE of the old pods is terminated.
+This repeats until all 4 are 1.22.
+4. Check History:
+
+bash
+
+kubectl rollout history deployment/blue-green-app
+You will see "CHANGE-CAUSE" showing the command you just ran.
+
+Part B: The Broken Update (Safety Test)
+Now let's pretend version 1.23 is broken and crashes immediately on startup.
+
+1. Trigger the Broken Update:
+
+bash
+
+kubectl set image deployment/blue-green-app nginx=nginx:1.99-broken --record=true
+(Note: This image tag likely doesn't exist or is invalid, causing an ImagePullBackOff or CrashLoopBackOff).
+
+2. Observe the Pause:
+Watch the pods:
+
+bash
+
+kubectl get pods
+What do you see?
+
+The new pods (1.99) are likely in ErrImagePull or CrashLoopBackOff.
+CRITICAL: The OLD pods (1.22) are STILL RUNNING.
+Why? Because maxUnavailable: 0. Kubernetes won't kill the healthy old pods until the new ones pass their Readiness checks (which they won't because they are broken). Your service is still accessible!
+3. Check Status:
+
+bash
+
+kubectl rollout status deployment/blue-green-app
+This command will eventually timeout or tell you the update is stuck.
+
+Part C: The Rollback
+The users haven't noticed the bug because the old pods are holding the fort. We need to roll back.
+
+1. Rollback to previous version:
+
+bash
+
+kubectl rollout undo deployment/blue-green-app
+2. Verify Fix:
+Check the pods again.
+
+bash
+
+kubectl get pods
+The broken pods disappear, and the healthy 1.22 pods are restored.
+
+Project 5 Completion Checklist
+ I set maxSurge and maxUnavailable in the deployment strategy.
+ I performed a rolling update and observed the temporary "extra" pod (Surge).
+ I verified that kubectl rollout history tracks changes.
+ I simulated a broken deployment and observed that old pods stayed running (Safety).
+ I used kubectl rollout undo to recover from the broken update.
+
+
+
+
+
+
+

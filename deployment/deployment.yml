@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blue-green-app
+  labels:
+    app: web-nginx
+spec:
+  # STRATEGY CONFIGURATION
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # We can have 1 extra pod during update (Total 5)
+      maxUnavailable: 0  # Do NOT kill old pods until new one is ready
+  replicas: 4
+  selector:
+    matchLabels:
+      app: web-nginx
+  template:
+    metadata:
+      labels:
+        app: web-nginx
+        version: v1 # We label the pod itself for clarity
+    spec:
+      containers:
+      - name: nginx
+        # We use a specific tag to track versions clearly
+        image: nginx:1.21-alpine 
+        ports:
+        - containerPort: 80
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 1
+          periodSeconds: 2
